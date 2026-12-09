@@ -1,0 +1,22 @@
+This repository contains derivative work based on:
+
+  shopkeeper-agent
+  https://github.com/didilili/shopkeeper-agent
+  Copyright (c) 2026 didilili
+  Licensed under the MIT License. See LICENSE.
+  Upstream baseline commit: 8045fa4
+
+  The upstream README states that it is based on
+  尚硅谷「大模型智能体掌柜问数」.
+
+Modifications Copyright (c) 2026 Jiao Pengju
+
+Modifications:
+- Added app/retrieval/ for metadata retrieval entries and normalization.
+- Added app/tools/sql_guard.py: sqlglot AST-based read-only guard, table
+  allow-list, automatic LIMIT, forbidden functions.
+- Reworked validate_sql / correct_sql / run_sql and added fail_gracefully.
+- Added app/core/trace.py for request-level JSONL tracing.
+- Added evals/ for retrieval, SQL-loop, smoke and context-size evaluation.
+- Updated repositories, services and configuration for the new retrieval,
+  SQL safety and trace settings.
