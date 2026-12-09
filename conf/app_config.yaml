@@ -1,0 +1,65 @@
+logging:
+  file:
+    enable: true
+    level: INFO
+    path: logs
+    rotation: "10 MB"
+    retention: "7 days"
+  console:
+    enable: true
+    level: INFO
+
+db_meta:
+  host: localhost
+  port: 3306
+  user: didilili
+  password: dili123
+  database: meta
+
+db_dw:
+  host: localhost
+  port: 3306
+  user: didilili
+  password: dili123
+  database: dw
+
+qdrant:
+  host: localhost
+  port: 6333
+  embedding_size: 1024
+
+embedding:
+  host: localhost
+  port: 8081
+  model: BAAI/bge-large-zh-v1.5
+
+es:
+  host: localhost
+  port: 9200
+  index_name: data_agent
+
+retrieval:
+  # 字段 / 指标向量召回的相似度阈值与候选上限
+  score_threshold: 0.55
+  limit: 20
+  # 字段取值全文检索的最低分
+  value_min_score: 0.4
+  # 单次问数最多扩展多少个检索词（防止关键词膨胀导致 N 次检索）
+  max_keywords: 16
+
+sql:
+  # 校验失败后最多修正几次（每次修正后必须重新校验）
+  max_repair_rounds: 2
+  # 单次查询最多返回多少行（守卫会自动补 LIMIT）
+  max_rows: 1000
+  # 数据库侧执行超时（MySQL max_execution_time，毫秒）
+  timeout_ms: 10000
+
+trace:
+  enable: true
+  path: logs/traces
+
+llm:
+  model_name: Pro/zai-org/GLM-5.1
+  api_key: ${oc.env:LLM_API_KEY}
+  base_url: https://api.siliconflow.cn/v1

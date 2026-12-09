@@ -1,0 +1,77 @@
+# See http://help.github.com/ignore-files/ for more about ignoring files.
+
+# Node / Angular
+/tmp
+/out-tsc
+/bazel-out
+/node_modules
+.npm-cache
+.angular/
+.pnpm-store/
+
+# Python
+.venv/
+.uv-cache/
+.pre-commit-cache/
+venv/
+env/
+.env
+__pycache__/
+*.py[cod]
+*$py.class
+build/
+dist/
+wheels/
+*.egg-info
+
+# Profiling
+chrome-profiler-events*.json
+speed-measure-plugin*.json
+
+# IDEs and editors
+/.idea
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.history/*
+
+# Misc (build / logs)
+/.sass-cache
+/connect.lock
+/coverage
+/libpeerconnection.log
+npm-debug.log
+yarn-error.log
+testem.log
+/typings
+
+# loguru 运行日志（conf/app_config.yaml 里 logging.file.path）
+logs/
+
+# System
+.DS_Store
+Thumbs.db
+
+# Local TEI embedding model files (large)
+docker/embedding/
+docker/elasticsearch/plugins/*.zip
+
+# ---- 学习 / 教学文档（不进入公开仓库）----
+docs/learn/
+docs/*.pdf
+
+# ---- 评测原始结果（保留 evals/reports 与 evals/datasets）----
+evals/results/
+
+# ---- 本地缓存 ----
+.pytest_cache/
+.ruff_cache/
+.vscode/
