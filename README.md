@@ -191,3 +191,7 @@ main.py         # FastAPI 入口
 - 上游教程：<https://github.com/didilili/ai-agents-from-zero>
 - 上游项目：<https://github.com/didilili/shopkeeper-agent>
 - 许可证：MIT；来源、版权与许可见 [NOTICE](NOTICE)。
+
+### 扩充评测
+
+复现方式、数据说明及本地对照结果见 [扩充评测](evals/expanded/README.md)。
