@@ -136,6 +136,22 @@ pnpm dev
 
 ## 评测
 
+### 扩充评测结果
+
+使用同一批 **120 个业务问题**评估字段链接、取值、提示上下文和 SQL 编排。
+
+| 套件 | 对照结果 |
+| --- | --- |
+| 字段链接 | 前十候选找齐必要字段的题数为 **BM25 54/120、BGE 22/120、RRF 混合 59/120**。|
+| 取值召回 | 60 道含枚举筛选值的题，归一化后整题条件找齐从 **30/60 提升到 52/60**。|
+| 提示上下文 | RRF 筛选并补齐关联键后，提示词平均从 **6,421 字符降至 3,856 字符**（约减少 40%），字段与关联键均齐备的有 **63/120**。|
+| SQL 编排 | **120/120** 条参考 SQL 经模拟模型回放，在本地 SQLite 得到预期结果。真实模型独立生成 SQL 的正确率待测。|
+| 回归 | 原有 **24/24** 项检查通过。|
+
+[完整对照表与复现命令](evals/expanded/README.md)
+
+### 基础评测命令
+
 评测走本地栈：`docker/mysql/dw.sql` 的种子数据灌进 SQLite，Qdrant 用内存模式，embedding 用本地 BGE（ONNX）。
 
 ```bash
@@ -191,7 +207,3 @@ main.py         # FastAPI 入口
 - 上游教程：<https://github.com/didilili/ai-agents-from-zero>
 - 上游项目：<https://github.com/didilili/shopkeeper-agent>
 - 许可证：MIT；来源、版权与许可见 [NOTICE](NOTICE)。
-
-### 扩充评测
-
-复现方式、数据说明及本地对照结果见 [扩充评测](evals/expanded/README.md)。
