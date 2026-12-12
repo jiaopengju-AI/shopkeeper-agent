@@ -89,7 +89,7 @@ class ConcurrentModel(RealChatModel):
             data=json.dumps(body).encode(), headers={"Content-Type":"application/json",
             "Authorization":f"Bearer {self.api_key}"})
         try:
-            with urllib.request.urlopen(req, timeout=32) as response:
+            with urllib.request.urlopen(req, timeout=int(os.getenv("SHOPKEEPER_HTTP_TIMEOUT", "32"))) as response:
                 result = json.load(response)
         except (urllib.error.URLError, TimeoutError) as error:
             raise RuntimeError(f"LLM 调用失败: {type(error).__name__}: {error}") from error
