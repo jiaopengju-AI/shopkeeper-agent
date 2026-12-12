@@ -39,3 +39,27 @@ P01–P24 为手工构造的中文电商场景，依次按指标、比较基准�
 共 28 轮，含 12 次澄清、6 次说明缺数据、10 次查询。不并入原 80 个开发场景或 40 个留出场景。
 仅向模型提供用户文本和实际对话历史。澄清必须问到对应字段，选项为示例。缺数据需准确指出缺失信息。
 P21–P24 须先正确澄清，再按预设用户回复继续，查询结果与参考 SQL 一致才算整段通过。离线校验只检查标注与 SQL。
+
+## MySQL 可回答性对照
+
+在包含决策节点的功能分支上使用。需要本地 MySQL 5.7 的命令行工具、项目虚拟环境、本机 BGE 及已授权的模型配置。
+评测器向外部模型发送教学题、元数据和实际历史。下例指向新的结果目录，重复运行同一模式会续跑。仅使用 dev 和 probes，不读取留出集。
+
+```powershell
+$env:SHOPKEEPER_OUTPUT = 'D:/my_file/研究生个人文档/工作/agent/迭代文档/评测与审核/Shopkeeper可回答性复跑'
+$env:SHOPKEEPER_MODEL = 'glm-4-flash'
+$env:SHOPKEEPER_CONCURRENCY = '3'
+$env:SHOPKEEPER_TAG = 'v2_'
+$env:SHOPKEEPER_HTTP_TIMEOUT = '110'
+foreach ($suite in 'dev','probes') {
+    $env:SHOPKEEPER_SUITE = $suite
+    foreach ($mode in 'off','classify','checked') {
+        $env:SHOPKEEPER_ANSWERABILITY = $mode
+        ./evals/dataset_expansion/run_local_mysql.ps1 -Arm workflow -Port 43342
+    }
+}
+python evals/dataset_expansion/summarize_decisions.py $env:SHOPKEEPER_OUTPUT
+```
+
+按请求体哈希复用同目录 calls 下的完整模型回复。更换模型服务或做独立重复实验请换空目录。换提示词或代码后重算所有题也应换目录或标签。
+汇总脚本默认读取 v2_ 和 glm-4-flash。动作相符的非查询题需在输出目录 review.json 以题号和轮次、完整回复为两级键，记录 true 或 false。pending 清零前不得引用最终分数。多轮必须所有轮均正确。
