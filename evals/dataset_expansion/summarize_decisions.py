@@ -62,3 +62,15 @@ if __name__=='__main__':
             if before is not None and current is not None:
                 print('gained',sorted(current-before),'lost',sorted(before-current))
             before = current
+
+if __name__ == "__main__":
+    for mode in ["off", "classify", "checked"]:
+        missing = []
+        for suite, expected in [("dev", 10), ("probes", 6)]:
+            rows = [r for turns in load(suite, mode).values() for r in turns
+                    if r["expected"]["action"] == "unanswerable"]
+            if len(rows) != expected or any(r["passed"] is None for r in rows):
+                raise ValueError(f"Complete {suite}/{mode} and review explanations first")
+            missing.extend(rows)
+        print("missing", mode, "returned", ratio(missing, lambda r: r["answer"]["action"] == "query"),
+              "explained", ratio(missing, lambda r: r["passed"] is True))
