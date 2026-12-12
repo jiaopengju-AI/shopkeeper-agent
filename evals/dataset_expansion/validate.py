@@ -33,16 +33,19 @@ def execute(db, sql):
     return [list(row) for row in db.execute(sql)]
 
 
-def validate(seed_path):
+def validate(seed_path, probes=False):
     seed = seed_path.read_text(encoding="utf-8-sig")
     # Strip MySQL bootstrap statements; the fixture DDL/DML is shared.
     seed = seed[seed.index("DROP TABLE IF EXISTS dim_region;"):]
     cases = []
-    for filename, split in (
+    files = (
         ("discovery_cases.jsonl", "dev"),
         ("development_cases.jsonl", "dev"),
         ("holdout_cases.jsonl", "holdout"),
-    ):
+    )
+    if probes:
+        files = (("answerability_dev.jsonl", "dev"),)
+    for filename, split in files:
         for line in (ROOT / filename).read_text(encoding="utf-8").splitlines():
             case = json.loads(line)
             require(case.get("split", split) == split, f"{case['id']}: wrong split")
@@ -99,7 +102,16 @@ def validate(seed_path):
                 else:
                     raise ValueError(f"{label}: unknown action {action}")
 
-    require(controls == CONTROL_QUERIES.keys(), "Missing boundary controls")
+    if probes:
+        groups = Counter(case["probe"] for _, case in cases)
+        require(groups == dict.fromkeys(("metric", "comparison", "missing", "explicit",
+                                         "empty_vs_missing", "resume"), 4), "Wrong probe counts")
+        for _, case in cases:
+            if case["probe"] == "resume":
+                require([t["expected"]["action"] for t in case["turns"]] == ["clarify", "query"],
+                        f"{case['id']}: expected clarification then query")
+    else:
+        require(controls == CONTROL_QUERIES.keys(), "Missing boundary controls")
     print(f"{len(cases)} cases, {sum(actions.values())} turns, {len(controls)} boundary controls")
     print(f"Slices: {dict(slices)}")
     print(f"Actions: {dict(actions)}")
@@ -109,5 +121,6 @@ def validate(seed_path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=Path, default=ROOT.parents[1] / "docker/mysql/dw.sql")
+    parser.add_argument("--probes", action="store_true")
     args = parser.parse_args()
-    validate(args.seed)
+    validate(args.seed, args.probes)
