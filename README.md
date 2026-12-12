@@ -207,3 +207,7 @@ main.py         # FastAPI 入口
 - 上游教程：<https://github.com/didilili/ai-agents-from-zero>
 - 上游项目：<https://github.com/didilili/shopkeeper-agent>
 - 许可证：MIT；来源、版权与许可见 [NOTICE](NOTICE)。
+
+## 数仓缺少数据时如何处理
+
+[可回答性判断与评测结果](docs/practiq.md) 记录 SQL 格式修复、可选的三路决策、16 个缺数据轮次及完整开发集对照。默认关闭分类，设置 `SHOPKEEPER_ANSWERABILITY=checked` 可启用教学库依赖检查。复现步骤见 [评测集说明](evals/dataset_expansion/README.md)。
