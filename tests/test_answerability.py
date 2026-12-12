@@ -20,7 +20,7 @@ class DecisionTests(unittest.IsolatedAsyncioTestCase):
         runtime = SimpleNamespace(stream_writer=self.events.append)
         state = dict(query="问题", metric_infos=[], table_infos=[], date_info={})
         with patch.dict(os.environ, SHOPKEEPER_ANSWERABILITY=mode), patch.object(
-            gate, "llm", RunnableLambda(lambda _: json.dumps(output))
+            gate, "llm", RunnableLambda(lambda _: output if isinstance(output, str) else json.dumps(output))
         ):
             result = await gate.assess_answerability(state, runtime)
         return result["decision"]["action"]
@@ -40,6 +40,13 @@ class DecisionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.events, [dict(type="clarify", message=answer["message"])])
         with self.assertRaises(ValidationError):
             await self.decide("checked", {"action": "unexpected"})
+
+    async def test_decision_fences(self):
+        block = '```json\n{"action":"query","metrics":[],"message":""}\n```'
+        self.assertEqual(await self.decide("classify", block), "query")
+        for invalid in ("prefix " + block, block + "\n" + block):
+            with self.assertRaises(ValidationError):
+                await self.decide("classify", invalid)
 
     def test_graph(self):
         edges = graph.get_graph().edges

@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from typing import Literal
 
 from langchain_core.output_parsers import StrOutputParser
@@ -70,7 +71,8 @@ async def assess_answerability(state: DataAgentState, runtime: Runtime[DataAgent
     raw = await (llm | StrOutputParser()).ainvoke([
         ("system", SYSTEM), ("human", json.dumps(payload, ensure_ascii=False, default=str))
     ])
-    decision = Decision.model_validate_json(raw)
+    block = re.fullmatch(r"\s*```(?:json)?[ \t]*\r?\n(.*?)\r?\n[ \t]*```\s*", raw, re.I | re.S)
+    decision = Decision.model_validate_json(block[1] if block else raw)
     if mode == "checked":
         decision = check_dependencies(decision)
     if decision.action != "query":
