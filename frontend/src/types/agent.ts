@@ -20,7 +20,12 @@ export type ErrorEvent = {
   message: string;
 };
 
-export type AgentEvent = ProgressEvent | ResultEvent | ErrorEvent;
+export type DecisionEvent = {
+  type: "clarify" | "unanswerable";
+  message: string;
+};
+
+export type AgentEvent = ProgressEvent | ResultEvent | ErrorEvent | DecisionEvent;
 
 export type StepState = {
   step: string;
@@ -36,5 +41,6 @@ export type ChatMessage = {
   status?: "streaming" | "done" | "error";
   steps?: StepState[];
   result?: unknown;
+  pendingQuestion?: string;
   error?: string;
 };

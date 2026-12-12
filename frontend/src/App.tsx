@@ -63,9 +63,15 @@ export default function App() {
     });
   }, [messages]);
 
-  const startQuery = async (rawQuery = draft) => {
-    const query = rawQuery.trim();
+  const startQuery = async (rawQuery?: string) => {
+    const query = (rawQuery ?? draft).trim();
     if (!query || isStreaming) return;
+
+    // Example buttons always start a fresh query.
+    const last = messages[messages.length - 1];
+    const request = rawQuery === undefined && last?.pendingQuestion
+      ? `原问题：${last.pendingQuestion}\n系统追问：${last.content}\n用户补充：${query}`
+      : query;
 
     const userMessage: ChatMessage = {
       id: makeId(),
@@ -102,6 +108,15 @@ export default function App() {
             };
           }
 
+          if (event.type === "clarify" || event.type === "unanswerable") {
+            return {
+              ...message,
+              status: "done",
+              content: event.message,
+              pendingQuestion: event.type === "clarify" ? request : undefined,
+            };
+          }
+
           if (event.type === "result") {
             return {
               ...message,
@@ -122,7 +137,7 @@ export default function App() {
     };
 
     try {
-      await streamQuery(query, { signal: controller.signal, onEvent });
+      await streamQuery(request, { signal: controller.signal, onEvent });
       setMessages((current) =>
         current.map((message) =>
           message.id === assistantId && message.status === "streaming"
