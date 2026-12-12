@@ -1,6 +1,8 @@
-param([string]$Arm='workflow', [int]$Port=43327)
+param([ValidateSet('workflow','direct')][string]$Arm='workflow', [int]$Port=43327)
 $ErrorActionPreference='Stop'
 $task=$PSScriptRoot
+if (!$env:SHOPKEEPER_OUTPUT) {throw 'Set SHOPKEEPER_OUTPUT before running'}
+if ([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains $Port) {throw 'Port in use'}
 $repo=(Resolve-Path (Join-Path $task '../..')).Path
 $dbdir=Join-Path $env:TEMP ('shopkeeper-eval-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $dbdir | Out-Null
@@ -12,7 +14,12 @@ try {
   for ($i=0; $i -lt 40; $i++) {
     if ($server.HasExited) {throw 'MySQL exited during startup'}
     mysqladmin --no-defaults --connect-timeout=1 '--host=127.0.0.1' "-P$port" -uroot ping --silent 2>$null
-    if ($LASTEXITCODE -eq 0) { $ready=$true; break }
+    if ($LASTEXITCODE -eq 0) {
+      $actual=mysql --no-defaults '--host=127.0.0.1' "-P$port" -uroot -N -B --raw -e 'SELECT @@datadir'
+      if ($server.HasExited -or !$actual -or (Resolve-Path $actual).Path.TrimEnd('\') -ne (Resolve-Path $dbdir).Path.TrimEnd('\')) {throw 'Wrong MySQL instance'}
+      $ready=$true
+      break
+    }
     Start-Sleep -Milliseconds 300
   }
   if (!$ready) {throw 'Local MySQL startup timed out'}

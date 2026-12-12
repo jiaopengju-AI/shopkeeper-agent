@@ -234,7 +234,10 @@ async def main():
         for module in NODE_MODULES.values():
             module.llm = model
     suffix = "_".join(sorted(ids))
-    output = OUT / f"{ARM}_{cfg['model']}_{SUITE}_{MODE}{suffix}.jsonl"
+    tag = os.environ.get("SHOPKEEPER_TAG", "")
+    if not re.fullmatch("[a-zA-Z0-9_-]*",tag):
+        raise ValueError("Invalid run tag")
+    output = OUT / f"{tag}{ARM}_{cfg['model']}_{SUITE}_{MODE}{suffix}.jsonl"
     prior = defaultdict(list)
     cached = output
     if cached.exists():
