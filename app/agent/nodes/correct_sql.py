@@ -15,6 +15,7 @@ from app.agent.llm import llm
 from app.agent.state import DataAgentState
 from app.core.log import logger
 from app.prompt.prompt_loader import load_prompt
+from app.tools.sql_output import unwrap_sql
 
 
 async def correct_sql(state: DataAgentState, runtime: Runtime[DataAgentContext]):
@@ -72,7 +73,7 @@ async def correct_sql(state: DataAgentState, runtime: Runtime[DataAgentContext])
         logger.info(f"校正后的SQL：{result}")
         writer({"type": "progress", "step": step, "status": "success"})
         # 修正完必须回到 validate_sql 复验，并把次数累加给条件边做上限判断
-        return {"sql": result, "repair_count": state.get("repair_count", 0) + 1}
+        return {"sql": unwrap_sql(result), "repair_count": state.get("repair_count", 0) + 1}
     except Exception as e:
         logger.error(f"{step} failed: {e}")
         writer({"type": "progress", "step": step, "status": "error"})

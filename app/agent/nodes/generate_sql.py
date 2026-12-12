@@ -15,6 +15,7 @@ from app.agent.llm import llm
 from app.agent.state import DataAgentState
 from app.core.log import logger
 from app.prompt.prompt_loader import load_prompt
+from app.tools.sql_output import unwrap_sql
 
 
 async def generate_sql(state: DataAgentState, runtime: Runtime[DataAgentContext]):
@@ -62,7 +63,7 @@ async def generate_sql(state: DataAgentState, runtime: Runtime[DataAgentContext]
         )
         logger.info(f"生成的SQL：{result}")
         writer({"type": "progress", "step": step, "status": "success"})
-        return {"sql": result}
+        return {"sql": unwrap_sql(result)}
 
     except Exception as e:
         logger.error(f"{step} failed: {e}")
