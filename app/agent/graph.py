@@ -19,6 +19,7 @@ from app.agent.nodes.extract_keywords import extract_keywords
 from app.agent.nodes.fail_gracefully import fail_gracefully
 from app.agent.nodes.filter_metric import filter_metric
 from app.agent.nodes.filter_table import filter_table
+from app.agent.nodes.answerability import assess_answerability
 from app.agent.nodes.generate_sql import generate_sql
 from app.agent.nodes.merge_retrieved_info import merge_retrieved_info
 from app.agent.nodes.recall_column import recall_column
@@ -79,7 +80,13 @@ graph_builder.add_edge("merge_retrieved_info", "filter_metric")
 # 表和指标都过滤完成后，统一补充生成 SQL 所需的上下文
 graph_builder.add_edge("filter_table", "add_extra_context")
 graph_builder.add_edge("filter_metric", "add_extra_context")
-graph_builder.add_edge("add_extra_context", "generate_sql")
+graph_builder.add_node("assess_answerability", assess_answerability)
+graph_builder.add_edge("add_extra_context", "assess_answerability")
+graph_builder.add_conditional_edges(
+    "assess_answerability",
+    lambda state: state["decision"]["action"],
+    {"query": "generate_sql", "clarify": END, "unanswerable": END},
+)
 graph_builder.add_edge("generate_sql", "validate_sql")
 
 # SQL 校验通过就直接执行；失败则"修正 → 再校验"，最多 max_repair_rounds 轮
