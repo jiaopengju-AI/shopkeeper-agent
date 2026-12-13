@@ -1,77 +1,101 @@
-# NL2SQL Agent
+# Shopkeeper · 电商数仓智能问数
 
-> 电商数仓智能问数 · 元数据混合检索 · SQL 生成/校验/修正 · 只读守卫
+将自然语言转换为 SQL（NL2SQL），查询订单、商品和客户数据。系统检索字段与业务指标，生成并校验只读 SQL，通过流式接口返回查询进度与结果。可选的问数路由还能追问模糊条件，或说明数仓缺少哪些数据。
 
 ![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
 ![LangGraph](https://img.shields.io/badge/LangGraph-NL2SQL-1C3C3C)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
-![电商问数首页](docs/images/shopkeeper-agent-home.jpg)
+[问数流程](#问数流程) · [评测结果](#评测结果) · [快速开始](#快速开始) · [本地验证](#本地验证) · [来源与许可](#来源与许可)
 
-基于 [didilili/ai-agents-from-zero](https://github.com/didilili/ai-agents-from-zero) 实战项目与配套仓库 [shopkeeper-agent](https://github.com/didilili/shopkeeper-agent) 二次开发。原项目 MIT；本仓库的检索、SQL 安全、评测与文档改造由我完成。来源与许可见 [NOTICE](NOTICE)。
+**本仓库的工程改造**覆盖元数据召回、SQL 校验与纠错、可回答性判断和分阶段评测。基于 [上游项目](https://github.com/didilili/shopkeeper-agent) 二次开发。
 
-## 项目简介
+| 业务问题 | 技术改进 | 验证结果 |
+| :-- | :-- | :-- |
+| 用户说的地区、品类与库中写法不同 | 归一化后匹配字段与枚举值 | [整题筛选值找齐 **30/60 → 52/60**](evals/expanded/README.md) |
+| 跨表统计容易漏掉连接字段 | BM25 与 BGE 召回后按排名融合 | [前十候选的必要关联键召回率 **57.2% → 75.6%**](evals/expanded/README.md) |
+| 数仓缺少目标指标仍给出查询结果 | 可选分类与指标依赖校验 | [真实模型开发集的缺数据轮次中，错误返回结果的轮次 **7/10 → 1/10**](docs/practiq.md) |
 
-面向电商数仓的自然语言问数 Agent：用户用自然语言提问，系统先召回相关字段、指标和字段取值，再组织上下文生成 SQL，经过校验、修正、执行后，以 SSE 流式返回分析结果。
+![Shopkeeper 问数结果](docs/images/shopkeeper-agent-query-result.jpg)
 
-它不是一个“模型直出 SQL”的 Demo，而是一条可拆解、可降级的工程链路：
+<details>
+<summary>查看问数首页与系统架构</summary>
 
-```text
-问题
-  -> 关键词抽取
-  -> 字段 / 指标 / 字段取值多路召回
-  -> 候选表字段过滤、指标过滤、日期与数据库上下文补全
-  -> SQL 生成
-  -> 语法 / 只读 / 表白名单校验
-  -> 失败修正（最多 N 轮）
-  -> 执行
-  -> SSE 返回进度、结果或错误
-```
-
-## 核心能力
-
-- **元数据知识库**：表、字段、指标、字段取值分别落到 MySQL / Qdrant / Elasticsearch，支撑语义召回和值域检索。
-- **混合检索**：字段/指标向量召回 + 字段取值全文检索 + 元数据过滤，而不是只做表级检索。
-- **LangGraph 问数流程**：关键词抽取、多路召回、信息合并、SQL 生成、校验、修正、执行。
-- **SQL 安全**：sqlglot AST 校验、只读、表白名单、自动 LIMIT、危险函数拦截。
-- **流式接口**：FastAPI + SSE，返回节点进度、查询结果和错误。
-- **评测**：检索三臂矩阵、SQL 闭环、编排/安全断言、上下文体积。
-- **工程化**：FastAPI 生命周期、Repository 分层、request_id 日志、JSONL trace。
-
-## 我的工作
-
-| 能力 | 说明 | 入口 |
-|---|---|---|
-| 元数据检索入口 | 字段/指标/取值的召回入口与结果归一化，和具体存储解耦 | `app/retrieval/` |
-| SQL 只读守卫 | 基于 sqlglot AST：只允许单条 `SELECT/UNION/CTE`、表白名单、自动补 `LIMIT`、拒绝危险函数 | `app/tools/sql_guard.py` |
-| 校验-修正-执行闭环 | 改造 `validate_sql` / `correct_sql` / `run_sql`，把“修正后必须重新校验”和最大修正轮数写进流程 | `app/agent/nodes/` |
-| 修复失败兜底 | 修正达到上限仍不通过时，不再执行 SQL，直接输出结构化错误 | `app/agent/nodes/fail_gracefully.py` |
-| 请求级 trace | 每个请求一个 `run_id`，按天写 JSONL，记录节点、耗时、状态和产物规模 | `app/core/trace.py` |
-| 评测 | 检索三臂矩阵、SQL 闭环、编排/安全断言、上下文体积 | `evals/` |
-| 配置与仓储 | 新增 retrieval / sql / trace 配置段，适配 MySQL / ES / Qdrant repository 与 query_service | `conf/`、`app/repositories/`、`app/services/` |
-
-## 架构
-
+![问数首页](docs/images/shopkeeper-agent-home.jpg)
 ![系统架构](docs/images/shopkeeper-agent-system-architecture.svg)
 
-```text
-React + Vite
-  -> FastAPI /api/query (SSE)
-     -> LangGraph
-        ├─ 关键词抽取
-        ├─ 字段 / 指标 / 字段取值召回
-        ├─ 候选过滤与上下文补全
-        ├─ SQL 生成
-        ├─ validate_sql (sqlglot + 表白名单 + LIMIT)
-        ├─ correct_sql (最多 N 轮)
-        ├─ run_sql
-        └─ fail_gracefully (修正失败兜底)
-     -> MySQL (meta / dw)
-     -> Qdrant (字段、指标向量)
-     -> Elasticsearch (字段取值全文索引)
-     -> LLM
-     -> JSONL trace
+</details>
+
+## 问数流程
+
+```mermaid
+flowchart TD
+    A[用户问题] --> B[提取关键词]
+    B --> C[字段与指标向量检索]
+    B --> D[字段取值全文检索]
+    C & D --> E[合并候选并补全日期与表结构]
+    E --> F{可回答性判断}
+    F -->|默认直通或可查询| G[生成 SQL]
+    F -->|口径不清| H[追问并接收补充]
+    F -->|缺少数据| I[说明缺失信息]
+    G --> J{SQL 校验}
+    J -->|通过| K[只读执行并返回结果]
+    J -->|可重试| L[按错误信息修正]
+    L --> J
+    J -->|达到上限| M[返回结构化错误]
 ```
+
+### 从一句话到跨表查询
+
+> 统计华北地区的销售总额。
+
+“华北”是地区表中的取值，订单金额在事实表中。系统需要找到金额字段、地区名称，以及两张表共有的 `region_id`。下面是依据 [教学库](docker/mysql/dw.sql) 编写的参考 SQL。
+
+```sql
+SELECT ROUND(SUM(o.order_amount), 2) AS total_sales
+FROM fact_order AS o
+JOIN dim_region AS r ON o.region_id = r.region_id
+WHERE r.region_name = '华北'
+LIMIT 1;
+```
+
+在仓库种子数据上，参考查询的销售总额为 **41,099.50 元**。可以用这个值检查生成的查询是否正确保留了地区条件。
+
+- **召回与筛选** · [LangGraph](app/agent/graph.py) 并行召回字段、指标、取值。Qdrant 负责向量检索，Elasticsearch 查找实际取值，合并后筛选表和指标并补充数据库上下文。
+- **校验与纠错** · [SQL 守卫](app/tools/sql_guard.py) 用 sqlglot 把 SQL 解析为语法树，检查单条只读查询、表白名单、危险函数与行数限制。修正后的 SQL 必须再次校验，超过修正上限后[返回错误](app/agent/nodes/fail_gracefully.py)。
+- **执行与追踪** · 通过 SSE（服务器推送事件）传递节点进度和查询结果。[请求轨迹](app/core/trace.py) 按 `run_id` 记录节点耗时、状态与产物规模，便于定位召回、生成或执行环节的问题。
+
+### 哪些问题应该先追问
+
+“高价值客户有多少人”需要先确定高价值的定义。“退款率是多少”则需要退款事实，不能用负订单金额代替。参考 PRACTIQ 的分类与澄清任务，[路由节点](app/agent/nodes/answerability.py) 将输入分为查询、追问和暂无法回答三种动作。
+
+| `SHOPKEEPER_ANSWERABILITY` | 行为 |
+| :-- | :-- |
+| `off`（默认） | 直接进入 SQL 生成，生成和修正出口均处理 Markdown 代码围栏 |
+| `classify` | 增加一次模型判断，决定查询、追问或说明缺失信息 |
+| `checked` | 在分类基础上，核对识别出的标准指标是否具备必要字段 |
+
+前端把紧接着的补充输入与原问题、追问一起提交。依赖规则基于当前五张教学表，迁移数仓时需同步字段目录与指标映射。
+
+## 评测结果
+
+### 本地检索与上下文
+
+[120 条业务问句](evals/expanded/README.md) 包含 60 条带枚举筛选的派生问句。逐阶段计分可以区分字段遗漏、值匹配和生成输入过长。
+
+| 指标 | 基线 | 改进后 |
+| :-- | --: | --: |
+| 前十候选找齐全部业务字段的题数 · BM25 → 排名融合 | 54/120 | **59/120** |
+| 正确字段与取值配对数 · 原始文本 → 归一化 | 48/80 | **72/80** |
+| 平均提示字符数 · 全库 → 融合筛选并补关联键 | 6,421 | **3,856** |
+
+筛选后平均输入减少约 **40%**。该指标只衡量输入长度，完整报告同时记录字段和关联键覆盖。SQL 回放用参考语句验证编排与执行，真实模型另行评测。
+
+### 真实模型与 MySQL
+
+使用 GLM-4-Flash、MySQL 基础与边界数据快照，对比三种路由配置。80 个开发场景中，10 个轮次涉及缺数据。开启 `checked` 后，缺数据却返回查询结果的轮次由 7 个降至 1 个。同一批样本中，正确说明缺失信息的轮次由 0 个增至 3 个，其余情况还包括追问。
+
+额外分类可能对明确问题发起多余追问，整体场景通过数未超过默认路径，因此将路由保留为可选功能。[完整对照与逐题复盘](docs/practiq.md) · [数据构建与评分](evals/dataset_expansion/README.md)
 
 ## 快速开始
 
@@ -102,13 +126,11 @@ uv run python -m app.scripts.build_meta_knowledge -c conf/meta_config.yaml
 uv run fastapi dev main.py
 ```
 
-接口：
+接口与请求示例
 
 ```text
 POST http://127.0.0.1:8000/api/query
 ```
-
-请求示例：
 
 ```json
 {
@@ -122,6 +144,7 @@ SSE 消息类型：
 |---|---|
 | `progress` | 节点执行进度 |
 | `result` | 最终查询结果 |
+| `clarify` / `unanswerable` | 可选路由的追问或数据缺失说明 |
 | `error` | 错误消息 |
 
 启动前端：
@@ -134,25 +157,23 @@ pnpm dev
 
 前端默认通过 Vite 代理把 `/api` 转发到 `http://127.0.0.1:8000`；需要修改时复制 `frontend/.env.example` 为 `frontend/.env`，设置 `VITE_DEV_PROXY_TARGET`。
 
-## 评测
+[IK 插件安装说明](docker/elasticsearch/plugins/README.md) · [元数据配置](conf/meta_config.yaml) · [服务配置](conf/app_config.yaml)
 
-### 扩充评测结果
+## 本地验证
 
-使用同一批 **120 个业务问题**评估字段链接、取值、提示上下文和 SQL 编排。
+安装依赖后，从仓库根目录运行单元测试和专项数据检查：
 
-| 套件 | 对照结果 |
-| --- | --- |
-| 字段链接 | 前十候选找齐必要字段的题数为 **BM25 54/120、BGE 22/120、RRF 混合 59/120**。|
-| 取值召回 | 60 道含枚举筛选值的题，归一化后整题条件找齐从 **30/60 提升到 52/60**。|
-| 提示上下文 | RRF 筛选并补齐关联键后，提示词平均从 **6,421 字符降至 3,856 字符**（约减少 40%），字段与关联键均齐备的有 **63/120**。|
-| SQL 编排 | **120/120** 条参考 SQL 经模拟模型回放，在本地 SQLite 得到预期结果。真实模型独立生成 SQL 的正确率待测。|
-| 回归 | 原有 **24/24** 项检查通过。|
+```bash
+uv run python -m unittest discover -s tests
+uv run python evals/dataset_expansion/validate.py --probes
+```
 
-[完整对照表与复现命令](evals/expanded/README.md)
+专项集共 24 个场景、28 轮，独立于 80 个开发场景。上述检查验证数据结构与测试断言。调用真实模型的步骤见 [MySQL 对照实验](evals/dataset_expansion/README.md)。
 
-### 基础评测命令
+<details>
+<summary>展开本地检索、SQL 回放与编排评测命令</summary>
 
-评测走本地栈：`docker/mysql/dw.sql` 的种子数据灌进 SQLite，Qdrant 用内存模式，embedding 用本地 BGE（ONNX）。
+本地评测将 `docker/mysql/dw.sql` 的种子数据导入 SQLite，Qdrant 用内存模式，embedding 用本地 BGE（ONNX）。
 
 ```bash
 # 可选评测依赖
@@ -173,41 +194,10 @@ uv run python -m evals.runners.run_context_size
 
 结果写入 `evals/results/*.json`（不提交），人读报告在 `evals/reports/*.md`。本地 BGE 目录可用 `EVAL_BGE_MODEL` 指定为含 `model.onnx` 的目录。
 
-## 目录结构
-
-```text
-app/
-  agent/        # LangGraph 图、状态、节点
-  api/          # FastAPI 路由、依赖注入、生命周期
-  clients/      # MySQL / Qdrant / ES / Embedding 客户端
-  conf/         # 配置 dataclass 与加载
-  core/         # 日志、request_id、trace
-  entities/     # 业务数据对象
-  models/       # SQLAlchemy ORM
-  repositories/ # MySQL / Qdrant / ES 数据访问
-  retrieval/    # 字段/指标/取值召回入口与归一化
-  services/     # 元数据构建、问数查询
-  tools/        # SQL Guard
-conf/           # app_config.yaml、meta_config.yaml
-docker/         # Compose、MySQL 初始化 SQL、ES 构建说明
-evals/          # 数据集、runner、报告
-frontend/       # React + Vite + Tailwind
-prompts/        # SQL 生成、修正、过滤 Prompt
-main.py         # FastAPI 入口
-```
-
-## 部署说明
-
-- 完整链路依赖 Docker 中的 MySQL / Elasticsearch / Qdrant / Embedding 服务。
-- ES 中文分词插件 IK 不随仓库提交，需按 `docker/elasticsearch/plugins/README.md` 手动放入。
-- `docker/mysql/meta.sql` 和 `dw.sql` 会在 MySQL 容器首次启动时初始化元数据库和教学数仓。
+</details>
 
 ## 来源与许可
 
 - 上游教程：<https://github.com/didilili/ai-agents-from-zero>
 - 上游项目：<https://github.com/didilili/shopkeeper-agent>
 - 许可证：MIT；来源、版权与许可见 [NOTICE](NOTICE)。
-
-## 数仓缺少数据时如何处理
-
-[可回答性判断与评测结果](docs/practiq.md) 记录 SQL 格式修复、可选的三路决策、16 个缺数据轮次及完整开发集对照。默认关闭分类，设置 `SHOPKEEPER_ANSWERABILITY=checked` 可启用教学库依赖检查。复现步骤见 [评测集说明](evals/dataset_expansion/README.md)。
