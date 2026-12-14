@@ -41,6 +41,29 @@ class DecisionTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValidationError):
             await self.decide("checked", {"action": "unexpected"})
 
+    async def test_checked_reports_all_missing_dependencies_once(self):
+        request = dict(action="query", metrics=["成交额", "签收时长", "毛利率", "签收时长"], message="")
+        self.assertEqual(await self.decide("checked", request), "unanswerable")
+        self.assertEqual(len(self.events), 1)
+        event = self.events[0]
+        self.assertEqual(event["type"], "unanswerable")
+        for field in ("付款时间", "签收时间", "成本"):
+            self.assertEqual(event["message"].count(field), 1)
+        self.assertNotIn("订单金额", event["message"])
+
+    async def test_checked_preserves_clarification_before_dependency_check(self):
+        question = "要按成交额还是毛利率排名？"
+        request = dict(action="clarify", metrics=["成交额", "毛利率"], message=question)
+        self.assertEqual(await self.decide("checked", request), "clarify")
+        self.assertEqual(self.events, [dict(type="clarify", message=question)])
+
+    async def test_refund_rate_accepts_either_evidence_column(self):
+        request = dict(action="query", metrics=["退款率"], message="")
+        for column in ("refund_id", "refund_status"):
+            with self.subTest(column=column), patch.dict(gate.SCHEMA, fact_refund=column):
+                self.assertEqual(await self.decide("checked", request), "query")
+                self.assertFalse(self.events)
+
     async def test_decision_fences(self):
         block = '```json\n{"action":"query","metrics":[],"message":""}\n```'
         self.assertEqual(await self.decide("classify", block), "query")
